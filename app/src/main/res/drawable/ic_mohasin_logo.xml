@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Rounded square orange badge (#E8590C) -->
+    <path android:pathData="M24,0 L72,0 A24,24 0 0 1 96,24 L96,72 A24,24 0 0 1 72,96 L24,96 A24,24 0 0 1 0,72 L0,24 A24,24 0 0 1 24,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="96"
+                android:endY="96"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FFF06414"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFE8590C"
+                    android:offset="0.6" />
+                <item
+                    android:color="#FFD14A06"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Thick white M with V notch -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,69 L24,36 L48,57 L72,36 L72,69"
+        android:strokeWidth="10"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Top-right white build-complete dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M78,16.5A5.5,5.5 0,1 1,77.99,16.5Z" />
+</vector>

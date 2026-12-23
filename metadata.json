@@ -1,0 +1,6 @@
+{
+  "name": "Mohasin Builder",
+  "description": "Upload Android Gradle ZIP projects, push to GitHub, auto-generate signing keystores, build via GitHub Actions, and download APK, AAB, and keystore files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

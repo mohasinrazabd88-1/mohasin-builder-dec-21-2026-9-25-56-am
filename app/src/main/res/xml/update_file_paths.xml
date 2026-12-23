@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path
+        name="app_updates"
+        path="updates/" />
+    <cache-path
+        name="edited_apks"
+        path="edited_apks/" />
+    <files-path
+        name="apk_backups"
+        path="backups/" />
+</paths>

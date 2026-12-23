@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">mohasin-builder-dec-21-2026-9-25-56-am</string>
+    <string name="splash_brand_top">MOHASIN</string>
+    <string name="splash_brand_bottom">DEVELOPER</string>
+    <string name="splash_loading">Loading…</string>
+    <string name="cd_app_logo">Mohasin Builder Logo</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_theme_picker">Theme &amp; Color Picker</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_copy">Copy</string>
+    <string name="cd_delete">Delete</string>
+    <string name="cd_visibility_toggle">Show or hide password</string>
+    <string name="cd_download">Download</string>
+    <string name="cd_new_build">Start new build</string>
+    <string name="home_title">Mohasin Builder</string>
+    <string name="home_subtitle">Android Cloud Build Studio</string>
+    <string name="home_fab_new_build">New Build</string>
+    <string name="settings_title">Settings</string>
+    <string name="theme_picker_title">Theme &amp; Colors</string>
+    <string name="new_build_title">New Build</string>
+    <string name="build_status_title">Live Build Status</string>
+    <string name="result_title">Results &amp; Downloads</string>
+    <string name="file_editor_title">App &amp; Code Editor</string>
+    <string name="direct_apk_editor_title">Direct APK Editor</string>
+    <string name="cd_import_apk">Import APK file from phone</string>
+    <string name="backup_manager_title">Backup &amp; File Manager</string>
+    <string name="cd_backup_manager">App backup, XAPK installer and file manager</string>
+    <string name="keystore_generator_title">Keystore Generator</string>
+    <string name="cd_keystore_generator">Keystore Generator</string>
+</resources>

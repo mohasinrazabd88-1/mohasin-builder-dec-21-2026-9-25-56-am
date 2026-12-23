@@ -1,0 +1,64 @@
+============================================================
+  AI STUDIO-র জন্য ফর্ম
+  এই ফাইল থেকে বাক্সগুলো পূরণ করা আছে।
+  পরিবর্তন করতে চাইলে শুধু ডানদিকের মান বদলান।
+============================================================
+
+অ্যাপের নাম          : টেস্ট অ্যাপ
+ভাষা                 : বাংলা
+পৃষ্ঠার লেখা         : একটি শিরোনাম ও দুটি ছোট অনুচ্ছেদ (শুধু লেখা, কোনো ছবি নেই)
+আপডেট চেক ঠিকানা   : https://mohasin.free.nf/app-update.php
+বর্তমান ভার্সন কোড  : 1
+ডাউনলোড বোতাম       : হ্যাঁ (নতুন ভার্সন থাকলে দেখাবে)
+লগইন                 : না
+বাইরের API / কী      : না
+
+
+============================================================
+  নিচের পুরো অংশটি কপি করে AI Studio-তে পেস্ট করুন
+============================================================
+
+Create a simple, mobile-friendly, single-page web app.
+
+App name: "টেস্ট অ্যাপ"
+Language of all visible text: Bengali (বাংলা).
+
+Requirements:
+1. Output these files:
+   - index.html  (all HTML, CSS and JavaScript inside this one file)
+   - manifest.json  (name, short_name, start_url "./", display "standalone",
+                     background_color and theme_color, no external icon links)
+2. Page content: only one heading "টেস্ট অ্যাপ" and two short paragraphs of Bengali text.
+   No images, no videos, no other sections.
+3. Keep the design very simple: centered text, readable font size,
+   white background, dark text, a little padding. No external libraries or fonts.
+4. No login, no sign-up, no API keys, no external services except the update check below.
+
+Update check (important):
+- At the top of the JavaScript, define:
+    const VERSION_CODE = 1;
+    const UPDATE_URL = "https://mohasin.free.nf/app-update.php";
+- When the page loads, call UPDATE_URL with fetch(..., { cache: "no-store" }).
+  It returns JSON like:
+    { "versionCode": 2, "versionName": "1.0.2", "notes": "...", "apkUrl": "https://..." }
+- If versionCode is greater than VERSION_CODE, show a small card at the bottom with:
+    - the text "নতুন ভার্সন আছে: " + versionName
+    - the notes text
+    - a button "ডাউনলোড করুন"
+- The button must set window.location.href = apkUrl  (this starts the download directly, no login).
+- If there is no new version, show nothing (the card stays hidden).
+- If the update check fails (no internet or error), do not show an error popup;
+  just show the small text "আপডেট চেক করা যায়নি" in grey.
+- Do not block the page while checking; the heading and text must show immediately.
+
+Please also:
+- Make sure the app works when opened at https://mohasin.free.nf/app/
+  (so all file links must be relative, like "./manifest.json").
+- Add a short comment in the code above VERSION_CODE saying:
+  "প্রতি নতুন APK বানানোর সময় এই সংখ্যা বাড়ান।"
+- Give me the final code of index.html and manifest.json only.
+  Do not add explanations outside the code.
+
+============================================================
+  এখানে শেষ। AI Studio থেকে ফাইল নামিয়ে সাইটের /app/ ফোল্ডারে তুলুন।
+============================================================
