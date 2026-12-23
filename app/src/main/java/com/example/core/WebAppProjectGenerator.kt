@@ -684,38 +684,54 @@ class MainActivity : AppCompatActivity() {
     private fun extractWebZip(zipBytes: ByteArray, destDir: File): String {
         val canonicalBase = destDir.canonicalPath + File.separator
         var total = 0L
-        ZipInputStream(ByteArrayInputStream(zipBytes).buffered()).use { zis ->
-            val buf = ByteArray(8192)
-            while (true) {
-                val entry = zis.nextEntry ?: break
-                val normalized = entry.name.replace('\\', '/').trimStart('/')
-                if (normalized.isBlank() || normalized.startsWith("__MACOSX/")) {
-                    zis.closeEntry()
-                    continue
-                }
-                val target = File(destDir, normalized)
-                if (!target.canonicalPath.startsWith(canonicalBase)) {
-                    zis.closeEntry()
-                    continue
-                }
-                if (entry.isDirectory) {
-                    target.mkdirs()
-                } else {
-                    target.parentFile?.mkdirs()
-                    FileOutputStream(target).use { fos ->
-                        while (true) {
-                            val r = zis.read(buf)
-                            if (r <= 0) break
-                            total += r
-                            if (total > MAX_WEB_ZIP_BYTES) {
-                                throw IllegalArgumentException("HTML ZIP is too large (max 80 MB).")
+        var sawAndroidManifest = false
+        try {
+            ZipInputStream(ByteArrayInputStream(zipBytes).buffered()).use { zis ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val entry = zis.nextEntry ?: break
+                    val normalized = entry.name.replace('\\', '/').trimStart('/')
+                    if (normalized.equals("AndroidManifest.xml", ignoreCase = true)) {
+                        sawAndroidManifest = true
+                    }
+                    if (normalized.isBlank() || normalized.startsWith("__MACOSX/")) {
+                        zis.closeEntry()
+                        continue
+                    }
+                    val target = File(destDir, normalized)
+                    if (!target.canonicalPath.startsWith(canonicalBase)) {
+                        zis.closeEntry()
+                        continue
+                    }
+                    if (entry.isDirectory) {
+                        target.mkdirs()
+                    } else {
+                        target.parentFile?.mkdirs()
+                        FileOutputStream(target).use { fos ->
+                            while (true) {
+                                val r = zis.read(buf)
+                                if (r <= 0) break
+                                total += r
+                                if (total > MAX_WEB_ZIP_BYTES) {
+                                    throw IllegalArgumentException("HTML ZIP is too large (max 80 MB).")
+                                }
+                                fos.write(buf, 0, r)
                             }
-                            fos.write(buf, 0, r)
                         }
                     }
+                    zis.closeEntry()
                 }
-                zis.closeEntry()
             }
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            throw IllegalArgumentException(
+                if (sawAndroidManifest) {
+                    "This file is an Android APK archive, not a website ZIP. Use the \"Build APK\" tab to rebuild & sign APKs offline."
+                } else {
+                    "Could not read the ZIP archive (file may be corrupted, incomplete, or not a valid HTML ZIP)."
+                }
+            )
         }
 
         // If the ZIP had a single wrapping root folder, lift its contents directly into www/
@@ -732,7 +748,13 @@ class MainActivity : AppCompatActivity() {
         val indexFile = allFiles.firstOrNull { it.name.equals("index.html", ignoreCase = true) }
             ?: allFiles.firstOrNull { it.extension.equals("html", ignoreCase = true) }
             ?: allFiles.firstOrNull { it.extension.equals("htm", ignoreCase = true) }
-            ?: throw IllegalArgumentException("No index.html or .html file found inside the ZIP.")
+            ?: throw IllegalArgumentException(
+                if (sawAndroidManifest) {
+                    "This file is an Android APK, not a website ZIP. Use the \"Build APK\" tab to rebuild & sign APKs offline."
+                } else {
+                    "No index.html or .html file found inside the ZIP."
+                }
+            )
 
         return indexFile.canonicalPath.removePrefix(canonicalBase).replace('\\', '/')
     }

@@ -18,36 +18,27 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -55,7 +46,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -69,7 +59,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,7 +79,6 @@ import com.example.core.BuildMonitorService
 import com.example.core.FormatUtils
 import com.example.data.local.BuildStatus
 import com.example.data.local.ProjectEntity
-import com.example.ui.components.AppCacheDialog
 import com.example.ui.components.MohasinCard
 import com.example.ui.components.MohasinLogoBadge
 import com.example.ui.components.StatusPill
@@ -101,6 +89,7 @@ import com.example.ui.viewmodel.DirectApkTab
 import com.example.ui.viewmodel.EditTab
 import com.example.ui.viewmodel.FileCategoryFilter
 import com.example.ui.viewmodel.MainViewModel
+import com.example.ui.viewmodel.OfflineTab
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,17 +102,14 @@ fun HomeScreen(
     onOpenFileEditor: (projectId: Long, tab: EditTab, category: FileCategoryFilter) -> Unit,
     onOpenDirectApkEditor: (DirectApkTab) -> Unit,
     onOpenBackupManager: (BackupManagerTab) -> Unit,
-    onOpenKeystoreGenerator: () -> Unit,
-    onOpenThemePicker: () -> Unit
+    onOpenOfflineBuilder: (OfflineTab) -> Unit,
+    onOpenGitHubApi: () -> Unit,
+    onOpenToolsHub: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val cacheDialogState by viewModel.cacheDialog.collectAsStateWithLifecycle()
     val activeBuild by BuildMonitorService.activeState.collectAsStateWithLifecycle()
+    val ext = MohasinTheme.extended
     var deleteCandidate by remember { mutableStateOf<ProjectEntity?>(null) }
-    var selectedEditorProjectId by remember { mutableLongStateOf(0L) }
-    val activeEditorProject = remember(state.projects, selectedEditorProjectId) {
-        state.projects.firstOrNull { it.id == selectedEditorProjectId } ?: state.projects.firstOrNull()
-    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -153,43 +139,29 @@ fun HomeScreen(
                                     stringResource(R.string.home_subtitle)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (state.tokenConnected) {
-                                    MohasinTheme.extended.success
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color = if (state.tokenConnected) ext.success else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 },
                 actions = {
                     IconButton(
-                        onClick = onOpenThemePicker,
-                        modifier = Modifier.testTag("home_theme_button")
+                        onClick = onOpenGitHubApi,
+                        modifier = Modifier.testTag("home_github_key_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = stringResource(R.string.cd_theme_picker),
-                            tint = MaterialTheme.colorScheme.primary
+                            imageVector = Icons.Outlined.Key,
+                            contentDescription = stringResource(R.string.cd_github_api),
+                            tint = if (state.tokenConnected) ext.success else MaterialTheme.colorScheme.error
                         )
                     }
                     IconButton(
-                        onClick = viewModel::openCacheDialog,
-                        modifier = Modifier.testTag("home_cache_button")
+                        onClick = onOpenToolsHub,
+                        modifier = Modifier.testTag("home_tools_hub_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.CleaningServices,
-                            contentDescription = "App cache and storage",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenKeystoreGenerator,
-                        modifier = Modifier.testTag("home_keystore_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Key,
-                            contentDescription = stringResource(R.string.cd_keystore_generator),
+                            imageVector = Icons.Rounded.GridView,
+                            contentDescription = stringResource(R.string.cd_tools_hub),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -233,7 +205,7 @@ fun HomeScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Live background build protection banner (shown only while compiling)
+                // Active background build banner
                 if (activeBuild.isActive) {
                     item(key = "active_background_build") {
                         ActiveBackgroundBuildBanner(
@@ -248,7 +220,7 @@ fun HomeScreen(
                 }
 
                 // Compact summary strip
-                item {
+                item(key = "home_summary") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -262,7 +234,7 @@ fun HomeScreen(
                         SummaryMetricTile(
                             title = "Succeeded",
                             value = state.successfulBuilds.toString(),
-                            accent = MohasinTheme.extended.success,
+                            accent = ext.success,
                             modifier = Modifier.weight(1f)
                         )
                         SummaryMetricTile(
@@ -274,64 +246,98 @@ fun HomeScreen(
                     }
                 }
 
-                // Front-screen APK Editor Hub (always visible right on Home)
-                item(key = "home_apk_editor_hub") {
-                    FrontApkEditorCard(
-                        projects = state.projects,
-                        selectedProject = activeEditorProject,
-                        onSelectProject = { selectedEditorProjectId = it.id },
-                        onOpenDirectApk = { onOpenDirectApkEditor(DirectApkTab.INFO) },
-                        onOpenOption = { tab, category ->
-                            val target = activeEditorProject
-                            if (target != null) {
-                                onOpenFileEditor(target.id, tab, category)
-                            } else if (tab == EditTab.PERMISSIONS) {
-                                onOpenDirectApkEditor(DirectApkTab.PERMISSIONS)
-                            } else {
-                                onNewBuild()
-                            }
+                // Clean GitHub API Key connection strip (always discoverable)
+                item(key = "home_github_status") {
+                    GitHubStatusBanner(
+                        connected = state.tokenConnected,
+                        username = state.githubUsername,
+                        onClick = onOpenGitHubApi
+                    )
+                }
+
+                // Clean 2x2 workspace cards — each opens its own dedicated page
+                item(key = "home_workspace_grid") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            HomeStudioCard(
+                                icon = Icons.Rounded.CloudUpload,
+                                title = "Cloud Build",
+                                subtitle = "GitHub APK / AAB",
+                                accent = MaterialTheme.colorScheme.primary,
+                                testTag = "home_card_cloud_build",
+                                modifier = Modifier.weight(1f),
+                                onClick = onNewBuild
+                            )
+                            HomeStudioCard(
+                                icon = Icons.Outlined.CloudOff,
+                                title = "Offline Studio",
+                                subtitle = "No internet needed",
+                                accent = ext.success,
+                                testTag = "home_card_offline_studio",
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenOfflineBuilder(OfflineTab.BUILD_APK) }
+                            )
                         }
-                    )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            HomeStudioCard(
+                                icon = Icons.Rounded.Tune,
+                                title = "APK Editor",
+                                subtitle = "Edit & permissions",
+                                accent = MaterialTheme.colorScheme.secondary,
+                                testTag = "home_card_apk_editor",
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenDirectApkEditor(DirectApkTab.INFO) }
+                            )
+                            HomeStudioCard(
+                                icon = Icons.Outlined.Inventory2,
+                                title = "Backup & Files",
+                                subtitle = "APK, XAPK & manager",
+                                accent = MaterialTheme.colorScheme.tertiary,
+                                testTag = "home_card_backup_files",
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenBackupManager(BackupManagerTab.APPS) }
+                            )
+                        }
+                    }
                 }
 
-                // Backup, Split XAPK/APKS Installer & Built-in File Manager Hub
-                item(key = "home_backup_tools_hub") {
-                    BackupToolsHubCard(
-                        onOpenTab = onOpenBackupManager
-                    )
-                }
-
-                item {
+                // Projects Header
+                item(key = "home_projects_header") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
                             text = "Your Projects",
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        if (state.geminiConfigured) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MohasinTheme.extended.successContainer
-                            ) {
-                                Text(
-                                    text = "Gemini Ready",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MohasinTheme.extended.success,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
+                        TextButton(
+                            onClick = onOpenToolsHub,
+                            modifier = Modifier.testTag("home_all_tools_button")
+                        ) {
+                            Text("All Tools")
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
 
                 if (state.projects.isEmpty()) {
-                    item {
+                    item(key = "home_empty_projects") {
                         MohasinCard {
                             Column(
                                 modifier = Modifier
@@ -343,14 +349,14 @@ fun HomeScreen(
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
                                     color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.size(64.dp)
+                                    modifier = Modifier.size(60.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Outlined.FolderZip,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
                                 }
@@ -360,7 +366,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Select an Android Gradle ZIP. The app pushes to GitHub, generates a keystore, and builds your APK/AAB automatically.",
+                                    text = "Tap Cloud Build for GitHub APK/AAB builds, or open Offline Studio to build without internet.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp)
@@ -430,212 +436,75 @@ fun HomeScreen(
             }
         )
     }
-
-    if (cacheDialogState.visible) {
-        AppCacheDialog(
-            summary = cacheDialogState.summary,
-            isClearing = cacheDialogState.isClearing,
-            message = cacheDialogState.message,
-            onClearCache = viewModel::clearAppCache,
-            onDismiss = viewModel::dismissCacheDialog
-        )
-    }
 }
 
 @Composable
-private fun FrontApkEditorCard(
-    projects: List<ProjectEntity>,
-    selectedProject: ProjectEntity?,
-    onSelectProject: (ProjectEntity) -> Unit,
-    onOpenDirectApk: () -> Unit,
-    onOpenOption: (tab: EditTab, category: FileCategoryFilter) -> Unit
+private fun GitHubStatusBanner(
+    connected: Boolean,
+    username: String,
+    onClick: () -> Unit
 ) {
     val ext = MohasinTheme.extended
+    val accent = if (connected) ext.success else MaterialTheme.colorScheme.primary
+    val bg = if (connected) ext.successContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("home_apk_editor_card"),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+            .testTag("home_github_status_card")
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = bg,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Surface(
+                shape = CircleShape,
+                color = accent.copy(alpha = 0.16f),
+                modifier = Modifier.size(36.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "APK Editor & Rebuild",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (selectedProject != null) {
-                            "${selectedProject.name} · v${selectedProject.lastVersionName} (${selectedProject.lastVersionCode})"
-                        } else {
-                            "Import a phone .apk directly or edit a cloud project"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Key,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-
-            Button(
-                onClick = onOpenDirectApk,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("home_import_apk_button"),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.FileOpen,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (connected) "GitHub API Connected" else "Connect GitHub API Key",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.width(8.dp))
-                Text("Import & Edit .apk from Phone", fontWeight = FontWeight.SemiBold)
-            }
-
-            if (projects.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    projects.forEach { proj ->
-                        FilterChip(
-                            selected = proj.id == selectedProject?.id,
-                            onClick = { onSelectProject(proj) },
-                            label = {
-                                Text(
-                                    text = proj.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
-                            modifier = Modifier.testTag("home_editor_proj_chip_${proj.id}")
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ApkEditorQuickTile(
-                    icon = Icons.Outlined.Badge,
-                    title = "Name & Version",
-                    subtitle = "App name & vCode",
-                    accent = MaterialTheme.colorScheme.primary,
-                    testTag = "home_editor_name_version_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenOption(EditTab.QUICK_EDIT, FileCategoryFilter.ALL) }
-                )
-                ApkEditorQuickTile(
-                    icon = Icons.Outlined.Image,
-                    title = "Change Logo",
-                    subtitle = "Set a new app icon",
-                    accent = ext.success,
-                    testTag = "home_editor_logo_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenOption(EditTab.QUICK_EDIT, FileCategoryFilter.ALL) }
+                Text(
+                    text = if (connected && username.isNotBlank()) {
+                        "@$username · Tap to manage keys"
+                    } else {
+                        "Tap to add your GitHub Personal Access Token"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ApkEditorQuickTile(
-                    icon = Icons.Outlined.Code,
-                    title = "Code Editor",
-                    subtitle = "Edit or replace files",
-                    accent = MaterialTheme.colorScheme.tertiary,
-                    testTag = "home_editor_code_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenOption(EditTab.CODE_FILES, FileCategoryFilter.ALL) }
-                )
-                ApkEditorQuickTile(
-                    icon = Icons.Rounded.RocketLaunch,
-                    title = "Quick Rebuild",
-                    subtitle = "Debug / Release / AAB",
-                    accent = MaterialTheme.colorScheme.secondary,
-                    testTag = "home_editor_rebuild_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenOption(EditTab.QUICK_EDIT, FileCategoryFilter.ALL) }
-                )
-            }
-
-            ApkEditorQuickTile(
-                icon = Icons.Rounded.Security,
-                title = "App Permissions (ON / OFF)",
-                subtitle = "Toggle Camera, Location, Internet, Mic and more with switches",
-                accent = MaterialTheme.colorScheme.primary,
-                testTag = "home_editor_permissions_tile",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpenOption(EditTab.PERMISSIONS, FileCategoryFilter.ALL) }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = accent
             )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val quickCats = listOf(
-                    FileCategoryFilter.GRADLE,
-                    FileCategoryFilter.KOTLIN,
-                    FileCategoryFilter.XML,
-                    FileCategoryFilter.MANIFEST
-                )
-                quickCats.forEach { cat ->
-                    FilterChip(
-                        selected = false,
-                        onClick = { onOpenOption(EditTab.CODE_FILES, cat) },
-                        label = {
-                            Text(
-                                text = cat.labelBn,
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono)
-                            )
-                        },
-                        modifier = Modifier.testTag("home_editor_cat_${cat.name.lowercase()}")
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun ApkEditorQuickTile(
+private fun HomeStudioCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -648,33 +517,32 @@ private fun ApkEditorQuickTile(
         modifier = modifier
             .testTag(testTag)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = accent.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = accent.copy(alpha = 0.16f),
-                modifier = Modifier.size(34.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = accent.copy(alpha = 0.14f),
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
                         tint = accent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -693,95 +561,6 @@ private fun ApkEditorQuickTile(
 }
 
 @Composable
-private fun BackupToolsHubCard(
-    onOpenTab: (BackupManagerTab) -> Unit
-) {
-    val ext = MohasinTheme.extended
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_backup_tools_card"),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Inventory2,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Backup, XAPK & File Manager",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Backup APK/APKS, install XAPK splits & manage files",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ApkEditorQuickTile(
-                    icon = Icons.Rounded.Archive,
-                    title = "App Backup",
-                    subtitle = "APK & APKS",
-                    accent = ext.success,
-                    testTag = "home_backup_apps_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenTab(BackupManagerTab.APPS) }
-                )
-                ApkEditorQuickTile(
-                    icon = Icons.Rounded.InstallMobile,
-                    title = "Install XAPK",
-                    subtitle = "APK / APKS",
-                    accent = MaterialTheme.colorScheme.tertiary,
-                    testTag = "home_install_xapk_tile",
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenTab(BackupManagerTab.INSTALL) }
-                )
-            }
-
-            ApkEditorQuickTile(
-                icon = Icons.Outlined.Folder,
-                title = "Built-in File Manager",
-                subtitle = "Browse Backups, Edited APKs, Downloads & linked phone folder",
-                accent = MaterialTheme.colorScheme.primary,
-                testTag = "home_file_manager_tile",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpenTab(BackupManagerTab.FILES) }
-            )
-        }
-    }
-}
-
-@Composable
 private fun SummaryMetricTile(
     title: String,
     value: String,
@@ -790,17 +569,17 @@ private fun SummaryMetricTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = accent
             )
@@ -998,22 +777,12 @@ private fun ProjectCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (project.keystoreGenerated) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDone,
-                                contentDescription = null,
-                                tint = MohasinTheme.extended.success,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Keystore ready",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MohasinTheme.extended.success
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDone,
+                            contentDescription = "Keystore ready",
+                            tint = MohasinTheme.extended.success,
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
 

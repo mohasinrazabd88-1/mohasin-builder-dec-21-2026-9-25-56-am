@@ -28,4 +28,10 @@
     <string name="cd_backup_manager">App backup, XAPK installer and file manager</string>
     <string name="keystore_generator_title">Keystore Generator</string>
     <string name="cd_keystore_generator">Keystore Generator</string>
+    <string name="offline_builder_title">Offline Build Studio</string>
+    <string name="cd_offline_builder">Open offline build studio (no internet required)</string>
+    <string name="github_api_title">GitHub &amp; API Keys</string>
+    <string name="cd_github_api">Manage GitHub and API keys</string>
+    <string name="tools_hub_title">Tools &amp; Menu</string>
+    <string name="cd_tools_hub">Open tools and menu</string>
 </resources>

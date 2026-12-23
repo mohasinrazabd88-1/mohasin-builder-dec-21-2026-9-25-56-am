@@ -10,6 +10,7 @@ import java.io.File
 import java.io.InputStream
 
 enum class FileRootLocation(val label: String) {
+    OFFLINE_BUILDS("Offline Builds"),
     BACKUPS("Backups"),
     EDITED_APKS("Edited APKs"),
     UPDATES("Downloads"),
@@ -47,6 +48,7 @@ object WorkspaceFileManager {
 
     fun getRootDir(context: Context, root: FileRootLocation): File? {
         return when (root) {
+            FileRootLocation.OFFLINE_BUILDS -> AppStorageManager.getOfflineBuildsDir(context)
             FileRootLocation.BACKUPS -> AppBackupManager.getBackupsDir(context)
             FileRootLocation.EDITED_APKS -> File(context.cacheDir, "edited_apks").apply { mkdirs() }
             FileRootLocation.UPDATES -> File(context.cacheDir, "updates").apply { mkdirs() }

@@ -65,6 +65,7 @@ import com.example.R
 import com.example.core.FormatUtils
 import com.example.data.remote.GitHubRepo
 import com.example.ui.components.BuildTargetButtonsCard
+import com.example.ui.components.KeystoreConfigCard
 import com.example.ui.components.MessageBanner
 import com.example.ui.components.MohasinCard
 import com.example.ui.theme.JetBrainsMono
@@ -78,6 +79,7 @@ fun NewBuildScreen(
     viewModel: NewBuildViewModel,
     preselectProjectId: Long?,
     onBack: () -> Unit,
+    onOpenGitHubApi: () -> Unit,
     onBuildStarted: (projectId: Long, buildId: Long) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,6 +110,14 @@ fun NewBuildScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.onLogoSelected(uri)
+        }
+    }
+
+    val keystorePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onKeystoreFileSelected(uri)
         }
     }
 
@@ -169,6 +179,47 @@ fun NewBuildScreen(
                             subtitle = "Pick an existing repository or create a new one",
                             isDone = state.selectedRepo != null
                         )
+
+                        if (!state.tokenConnected) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "GitHub API Key not connected",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    Text(
+                                        text = "Add your GitHub Personal Access Token to list repositories and run Cloud Builds.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Button(
+                                        onClick = onOpenGitHubApi,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("new_build_connect_github_button"),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Key,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Connect GitHub API Key")
+                                    }
+                                }
+                            }
+                        }
 
                         state.selectedRepo?.let { repo ->
                             Surface(
@@ -532,19 +583,26 @@ fun NewBuildScreen(
                     MessageBanner(text = it, isError = true)
                 }
 
-                // Auto keystore info strip
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                ) {
-                    Text(
-                        text = "✓ A unique keystore is generated automatically for each project and saved to GitHub Secrets. Tap a button below to build Debug APK, Release APK, or Play Store AAB.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                // Automatic / Manual Signing Keystore switch card
+                KeystoreConfigCard(
+                    autoKeystoreEnabled = state.autoKeystoreEnabled,
+                    manualMode = state.manualKeystoreMode,
+                    keyAlias = state.manualKeystoreAlias,
+                    storePassword = state.manualStorePassword,
+                    keyPassword = state.manualKeyPassword,
+                    importedFileName = state.importedKeystoreName,
+                    hasImportedFile = state.importedKeystoreBytes != null,
+                    isLoadingFile = state.isLoadingKeystore,
+                    onAutoToggle = viewModel::updateAutoKeystoreEnabled,
+                    onSelectManualMode = viewModel::updateManualKeystoreMode,
+                    onKeyAliasChange = viewModel::updateManualKeystoreAlias,
+                    onStorePasswordChange = viewModel::updateManualStorePassword,
+                    onKeyPasswordChange = viewModel::updateManualKeyPassword,
+                    onPickKeystoreFile = {
+                        keystorePicker.launch(arrayOf("*/*"))
+                    },
+                    onClearKeystoreFile = viewModel::clearImportedKeystore
+                )
 
                 // Three Release / Build Action Buttons: Debug APK, Release APK, Play Store AAB
                 BuildTargetButtonsCard(

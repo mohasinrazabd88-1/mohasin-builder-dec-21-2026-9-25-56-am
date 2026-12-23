@@ -100,6 +100,55 @@ object ApkSigner {
         return identity
     }
 
+    fun identityFromStoredKeystore(stored: com.example.data.local.StoredKeystore): ApkSigningIdentity =
+        loadIdentityFromBytes(
+            keystoreBytes = stored.keystoreBytes,
+            alias = stored.keyAlias,
+            storePassword = stored.storePassword,
+            keyPassword = stored.keyPassword
+        )
+
+    fun loadIdentityFromBytes(
+        keystoreBytes: ByteArray,
+        alias: String,
+        storePassword: String,
+        keyPassword: String = storePassword
+    ): ApkSigningIdentity {
+        require(keystoreBytes.isNotEmpty()) { "Keystore file is empty." }
+        val cleanAlias = alias.trim()
+        require(cleanAlias.isNotBlank()) { "Key alias cannot be empty." }
+        val storeChars = storePassword.toCharArray()
+        val keyChars = keyPassword.ifBlank { storePassword }.toCharArray()
+
+        var lastError: Exception? = null
+        val types = listOf("PKCS12", "JKS", "BKS")
+        for (type in types) {
+            try {
+                val ks = KeyStore.getInstance(type)
+                java.io.ByteArrayInputStream(keystoreBytes).use { ks.load(it, storeChars) }
+                val resolvedAlias = if (ks.containsAlias(cleanAlias)) {
+                    cleanAlias
+                } else {
+                    val aliases = ks.aliases().toList()
+                    aliases.firstOrNull { it.equals(cleanAlias, ignoreCase = true) }
+                        ?: throw IllegalArgumentException("Alias \"$cleanAlias\" not found in keystore.")
+                }
+                val privateKey = ks.getKey(resolvedAlias, keyChars) as? PrivateKey
+                    ?: throw IllegalArgumentException("No private key found for alias \"$resolvedAlias\".")
+                val cert = ks.getCertificate(resolvedAlias) as? X509Certificate
+                    ?: throw IllegalArgumentException("No X.509 certificate found for alias \"$resolvedAlias\".")
+                return ApkSigningIdentity(privateKey, cert, KeyPair(cert.publicKey, privateKey))
+            } catch (e: IllegalArgumentException) {
+                throw e
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw IllegalArgumentException(
+            lastError?.message ?: "Could not open keystore. Check the file format and passwords."
+        )
+    }
+
     fun isOldSignatureEntry(name: String): Boolean {
         val upper = name.uppercase()
         if (!upper.startsWith("META-INF/")) return false

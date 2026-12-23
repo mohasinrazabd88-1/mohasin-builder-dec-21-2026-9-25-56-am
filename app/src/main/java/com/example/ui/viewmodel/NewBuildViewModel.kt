@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.core.AppBrandingPatcher
 import com.example.core.FormatUtils
+import com.example.core.KeystoreGenerator
 import com.example.core.PendingBuildCache
 import com.example.core.WebAppConfig
 import com.example.core.WebAppProjectGenerator
@@ -18,6 +19,7 @@ import com.example.data.local.BuildEntity
 import com.example.data.local.BuildStatus
 import com.example.data.local.BuildTarget
 import com.example.data.local.ProjectEntity
+import com.example.data.local.StoredKeystore
 import com.example.data.remote.GitHubRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,11 @@ enum class BuildMode {
 enum class WebSourceType {
     WEB_LINK,
     HTML_FILE
+}
+
+enum class ManualKeystoreMode {
+    CUSTOM_GENERATE,
+    IMPORT_FILE
 }
 
 data class NewBuildUiState(
@@ -72,6 +79,14 @@ data class NewBuildUiState(
     val customLogoName: String = "",
     val customLogoBitmap: Bitmap? = null,
     val isLoadingLogo: Boolean = false,
+    val autoKeystoreEnabled: Boolean = true,
+    val manualKeystoreMode: ManualKeystoreMode = ManualKeystoreMode.CUSTOM_GENERATE,
+    val manualKeystoreAlias: String = "mohasin_release",
+    val manualStorePassword: String = "",
+    val manualKeyPassword: String = "",
+    val importedKeystoreName: String = "",
+    val importedKeystoreBytes: ByteArray? = null,
+    val isLoadingKeystore: Boolean = false,
     val isStartingBuild: Boolean = false,
     val startingTarget: BuildTarget? = null,
     val preselectedProjectId: Long? = null,
@@ -80,10 +95,26 @@ data class NewBuildUiState(
     val parsedVersionCode: Int
         get() = versionCodeText.toIntOrNull()?.takeIf { it >= 1 } ?: 0
 
+    val isKeystoreConfigValid: Boolean
+        get() = if (autoKeystoreEnabled) {
+            true
+        } else {
+            when (manualKeystoreMode) {
+                ManualKeystoreMode.CUSTOM_GENERATE ->
+                    manualKeystoreAlias.trim().isNotBlank() && manualStorePassword.trim().length >= 6
+                ManualKeystoreMode.IMPORT_FILE ->
+                    importedKeystoreBytes != null &&
+                        importedKeystoreBytes.isNotEmpty() &&
+                        manualKeystoreAlias.trim().isNotBlank() &&
+                        manualStorePassword.isNotBlank()
+            }
+        }
+
     val canStartBuild: Boolean
         get() {
             if (!tokenConnected || selectedRepo == null || isStartingBuild) return false
             if (versionName.isBlank() || parsedVersionCode < 1) return false
+            if (!isKeystoreConfigValid) return false
             return when (buildMode) {
                 BuildMode.ANDROID_ZIP -> zipResult?.isValid == true
                 BuildMode.WEB_APP -> when (webSourceType) {
@@ -108,6 +139,7 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         private const val MAX_HTML_UPLOAD_BYTES = 50L * 1024L * 1024L
+        private const val MAX_KEYSTORE_BYTES = 2L * 1024L * 1024L
     }
 
     init {
@@ -308,6 +340,79 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
         _uiState.update { it.copy(customLogoName = "", customLogoBitmap = null) }
     }
 
+    fun updateAutoKeystoreEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(autoKeystoreEnabled = enabled, errorMessage = null) }
+    }
+
+    fun updateManualKeystoreMode(mode: ManualKeystoreMode) {
+        _uiState.update { it.copy(manualKeystoreMode = mode, errorMessage = null) }
+    }
+
+    fun updateManualKeystoreAlias(alias: String) {
+        _uiState.update { it.copy(manualKeystoreAlias = alias.replace(" ", "_"), errorMessage = null) }
+    }
+
+    fun updateManualStorePassword(password: String) {
+        _uiState.update { it.copy(manualStorePassword = password, errorMessage = null) }
+    }
+
+    fun updateManualKeyPassword(password: String) {
+        _uiState.update { it.copy(manualKeyPassword = password, errorMessage = null) }
+    }
+
+    fun clearImportedKeystore() {
+        _uiState.update {
+            it.copy(importedKeystoreName = "", importedKeystoreBytes = null, errorMessage = null)
+        }
+    }
+
+    fun onKeystoreFileSelected(uri: Uri) {
+        val displayName = resolveDisplayName(uri).ifBlank { "keystore.jks" }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingKeystore = true, errorMessage = null) }
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = container.appContext.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(4096)
+                        var total = 0L
+                        while (true) {
+                            val r = input.read(buf)
+                            if (r <= 0) break
+                            total += r
+                            if (total > MAX_KEYSTORE_BYTES) {
+                                throw IllegalArgumentException("Keystore file is too large (max 2 MB).")
+                            }
+                            out.write(buf, 0, r)
+                        }
+                        out.toByteArray()
+                    } ?: throw IllegalArgumentException("Could not read keystore file.")
+                    if (bytes.isEmpty()) {
+                        throw IllegalArgumentException("Selected keystore file is empty.")
+                    }
+                    bytes
+                }
+            }
+            result.onSuccess { bytes ->
+                _uiState.update {
+                    it.copy(
+                        isLoadingKeystore = false,
+                        importedKeystoreName = displayName,
+                        importedKeystoreBytes = bytes,
+                        errorMessage = null
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isLoadingKeystore = false,
+                        errorMessage = err.message ?: "Failed to load keystore file."
+                    )
+                }
+            }
+        }
+    }
+
     fun onHtmlFileSelected(uri: Uri) {
         val displayName = resolveDisplayName(uri).ifBlank { "index.html" }
         viewModelScope.launch {
@@ -494,6 +599,31 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
             }
         }
 
+        if (!state.autoKeystoreEnabled) {
+            when (state.manualKeystoreMode) {
+                ManualKeystoreMode.CUSTOM_GENERATE -> {
+                    if (state.manualKeystoreAlias.trim().isBlank()) {
+                        _uiState.update { it.copy(errorMessage = "Enter a Key Alias for your custom keystore.") }
+                        return
+                    }
+                    if (state.manualStorePassword.trim().length < 6) {
+                        _uiState.update { it.copy(errorMessage = "Keystore password must be at least 6 characters.") }
+                        return
+                    }
+                }
+                ManualKeystoreMode.IMPORT_FILE -> {
+                    if (state.importedKeystoreBytes == null || state.importedKeystoreBytes.isEmpty()) {
+                        _uiState.update { it.copy(errorMessage = "Select a .jks or .keystore file to import.") }
+                        return
+                    }
+                    if (state.manualKeystoreAlias.trim().isBlank() || state.manualStorePassword.isBlank()) {
+                        _uiState.update { it.copy(errorMessage = "Enter your Key Alias and Store Password.") }
+                        return
+                    }
+                }
+            }
+        }
+
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isStartingBuild = true, startingTarget = target, errorMessage = null)
@@ -612,6 +742,37 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
                 )
             }
 
+            val manualKeystore = if (!state.autoKeystoreEnabled) {
+                val safeAlias = state.manualKeystoreAlias.trim().ifBlank { "mohasin_release" }
+                when (state.manualKeystoreMode) {
+                    ManualKeystoreMode.CUSTOM_GENERATE -> {
+                        withContext(Dispatchers.Default) {
+                            KeystoreGenerator.generate(
+                                appLabel = projectName,
+                                alias = safeAlias,
+                                customPassword = state.manualStorePassword.trim()
+                            )
+                        }
+                    }
+                    ManualKeystoreMode.IMPORT_FILE -> {
+                        val storePw = state.manualStorePassword
+                        val keyPw = state.manualKeyPassword.ifBlank { storePw }
+                        StoredKeystore(
+                            keystoreBytes = requireNotNull(state.importedKeystoreBytes),
+                            storePassword = storePw,
+                            keyAlias = safeAlias,
+                            keyPassword = keyPw
+                        )
+                    }
+                }
+            } else {
+                null
+            }
+
+            if (manualKeystore != null) {
+                container.securePreferences.saveProjectKeystore(projectId, manualKeystore)
+            }
+
             val buildId = container.projectRepository.saveBuild(
                 BuildEntity(
                     projectId = projectId,
@@ -627,7 +788,12 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
 
             container.projectRepository.getProject(projectId)?.let { proj ->
                 container.projectRepository.updateProject(
-                    proj.copy(lastBuildId = buildId, updatedAt = now)
+                    proj.copy(
+                        lastBuildId = buildId,
+                        keystoreGenerated = if (manualKeystore != null) true else proj.keystoreGenerated,
+                        keystoreAlias = manualKeystore?.keyAlias ?: proj.keystoreAlias,
+                        updatedAt = now
+                    )
                 )
             }
 

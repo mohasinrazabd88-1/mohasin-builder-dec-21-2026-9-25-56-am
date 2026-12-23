@@ -40,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -56,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -63,6 +65,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -237,6 +240,9 @@ fun ResultScreen(
                     },
                     enabled = build?.debugApkArtifactId != null,
                     isDownloading = state.downloadInProgressKey == "debug",
+                    downloadProgress = state.downloadProgress,
+                    downloadedBytes = state.downloadBytesDone,
+                    totalBytes = state.downloadBytesTotal,
                     testTag = "download_debug_apk_button",
                     onDownload = { saveDebugApk.launch("app-debug.apk") }
                 )
@@ -252,6 +258,9 @@ fun ResultScreen(
                     },
                     enabled = build?.releaseApkArtifactId != null,
                     isDownloading = state.downloadInProgressKey == "release",
+                    downloadProgress = state.downloadProgress,
+                    downloadedBytes = state.downloadBytesDone,
+                    totalBytes = state.downloadBytesTotal,
                     testTag = "download_release_apk_button",
                     onDownload = { saveReleaseApk.launch("app-release.apk") }
                 )
@@ -267,6 +276,9 @@ fun ResultScreen(
                     },
                     enabled = build?.releaseAabArtifactId != null,
                     isDownloading = state.downloadInProgressKey == "aab",
+                    downloadProgress = state.downloadProgress,
+                    downloadedBytes = state.downloadBytesDone,
+                    totalBytes = state.downloadBytesTotal,
                     testTag = "download_release_aab_button",
                     onDownload = { saveReleaseAab.launch("app-release.aab") }
                 )
@@ -279,6 +291,9 @@ fun ResultScreen(
                         ?: "Unavailable",
                     enabled = ks != null,
                     isDownloading = false,
+                    downloadProgress = null,
+                    downloadedBytes = 0L,
+                    totalBytes = 0L,
                     testTag = "download_keystore_button",
                     onDownload = { saveKeystore.launch("keystore.jks") }
                 )
@@ -412,6 +427,9 @@ private fun DownloadItemRow(
     sizeLabel: String,
     enabled: Boolean,
     isDownloading: Boolean,
+    downloadProgress: Float?,
+    downloadedBytes: Long,
+    totalBytes: Long,
     testTag: String,
     onDownload: () -> Unit
 ) {
@@ -421,59 +439,99 @@ private fun DownloadItemRow(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                modifier = Modifier.size(46.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "$subtitle · $sizeLabel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMono),
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "$subtitle · $sizeLabel",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Button(
-                onClick = onDownload,
-                enabled = enabled && !isDownloading,
-                modifier = Modifier.testTag(testTag),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                if (isDownloading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
+                Button(
+                    onClick = onDownload,
+                    enabled = enabled && !isDownloading,
+                    modifier = Modifier.testTag(testTag),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Download,
-                        contentDescription = stringResource(R.string.cd_download),
-                        modifier = Modifier.size(18.dp)
-                    )
+                ) {
+                    if (isDownloading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        if (downloadProgress != null) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${(downloadProgress * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = stringResource(R.string.cd_download),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (isDownloading) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (downloadProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Text(
+                            text = "Downloading ${(downloadProgress * 100).roundToInt()}% · ${FormatUtils.formatBytes(downloadedBytes)} / ${FormatUtils.formatBytes(totalBytes)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Text(
+                            text = "Downloading ${FormatUtils.formatBytes(downloadedBytes)}…",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

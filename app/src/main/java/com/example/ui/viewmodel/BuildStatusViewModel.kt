@@ -41,9 +41,18 @@ data class BuildStatusUiState(
     val geminiProposal: GeminiFixProposal? = null,
     val isApplyingGeminiFix: Boolean = false,
     val downloadInProgressKey: String? = null,
+    val downloadBytesDone: Long = 0L,
+    val downloadBytesTotal: Long = 0L,
     val keystoreInfo: StoredKeystore? = null,
     val geminiConfigured: Boolean = false
-)
+) {
+    val downloadProgress: Float?
+        get() = if (downloadBytesTotal > 0L) {
+            (downloadBytesDone.toFloat() / downloadBytesTotal.toFloat()).coerceIn(0f, 1f)
+        } else {
+            null
+        }
+}
 
 class BuildStatusViewModel(
     private val container: AppContainer,
@@ -741,10 +750,19 @@ class BuildStatusViewModel(
         expectedExtension: String
     ) {
         val project = _uiState.value.project ?: return
+        val build = _uiState.value.build
+        val expectedSize = when (artifactKey) {
+            "debug" -> build?.debugApkSize ?: 0L
+            "release" -> build?.releaseApkSize ?: 0L
+            "aab" -> build?.releaseAabSize ?: 0L
+            else -> 0L
+        }
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     downloadInProgressKey = artifactKey,
+                    downloadBytesDone = 0L,
+                    downloadBytesTotal = expectedSize,
                     errorMessage = null,
                     infoMessage = null
                 )
@@ -755,12 +773,23 @@ class BuildStatusViewModel(
                 repo = project.repoName,
                 artifactId = artifactId,
                 targetUri = targetUri,
-                expectedExtension = expectedExtension
+                expectedExtension = expectedExtension,
+                expectedTotalBytes = expectedSize,
+                onProgress = { done, total ->
+                    _uiState.update {
+                        it.copy(
+                            downloadBytesDone = done,
+                            downloadBytesTotal = total.coerceAtLeast(if (total > 0L) done else 0L)
+                        )
+                    }
+                }
             )
             result.onSuccess {
                 _uiState.update {
                     it.copy(
                         downloadInProgressKey = null,
+                        downloadBytesDone = 0L,
+                        downloadBytesTotal = 0L,
                         infoMessage = "Saved successfully!"
                     )
                 }
@@ -768,6 +797,8 @@ class BuildStatusViewModel(
                 _uiState.update {
                     it.copy(
                         downloadInProgressKey = null,
+                        downloadBytesDone = 0L,
+                        downloadBytesTotal = 0L,
                         errorMessage = err.message ?: "Download failed."
                     )
                 }

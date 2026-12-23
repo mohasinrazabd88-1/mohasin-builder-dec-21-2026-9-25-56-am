@@ -149,6 +149,10 @@ fun AppCacheDialog(
                                 bytes = summary.savedProjectsBytes
                             )
                             CacheRow(
+                                label = "Offline builds (${summary.offlineBuildsCount})",
+                                bytes = summary.offlineBuildsBytes
+                            )
+                            CacheRow(
                                 label = "App backups",
                                 bytes = summary.backupsBytes
                             )

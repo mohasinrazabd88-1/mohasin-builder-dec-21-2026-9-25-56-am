@@ -11,6 +11,8 @@ data class StorageSummary(
     val updatesCacheBytes: Long = 0L,
     val workCacheBytes: Long = 0L,
     val savedProjectsBytes: Long = 0L,
+    val offlineBuildsBytes: Long = 0L,
+    val offlineBuildsCount: Int = 0,
     val backupsBytes: Long = 0L,
     val savedProjectCount: Int = 0
 )
@@ -23,6 +25,7 @@ object AppStorageManager {
 
     private const val SAVED_PROJECTS_DIR = "saved_projects"
     private const val SAVED_BUILDS_DIR = "saved_builds"
+    private const val OFFLINE_BUILDS_DIR = "offline_builds"
     private const val MAX_SNAPSHOT_BYTES = 80L * 1024L * 1024L
 
     fun getSavedProjectsDir(context: Context): File =
@@ -30,6 +33,9 @@ object AppStorageManager {
 
     fun getSavedBuildsDir(context: Context): File =
         File(context.filesDir, SAVED_BUILDS_DIR).apply { mkdirs() }
+
+    fun getOfflineBuildsDir(context: Context): File =
+        File(context.filesDir, OFFLINE_BUILDS_DIR).apply { mkdirs() }
 
     fun getProjectSnapshotDir(context: Context, projectId: Long): File =
         File(getSavedProjectsDir(context), "project_$projectId")
@@ -90,6 +96,11 @@ object AppStorageManager {
         val savedBuildsDir = getSavedBuildsDir(context)
         val savedProjectDirs = savedProjectsDir.listFiles()?.filter { it.isDirectory }.orEmpty()
         val savedProjectsBytes = computeDirSize(savedProjectsDir) + computeDirSize(savedBuildsDir)
+        val offlineDir = getOfflineBuildsDir(context)
+        val offlineCount = offlineDir.listFiles()?.count {
+            it.isFile && (it.extension.equals("apk", true) || it.extension.equals("zip", true))
+        } ?: 0
+        val offlineBytes = computeDirSize(offlineDir)
         val backupsBytes = computeDirSize(AppBackupManager.getBackupsDir(context))
 
         StorageSummary(
@@ -98,6 +109,8 @@ object AppStorageManager {
             updatesCacheBytes = updatesBytes,
             workCacheBytes = otherCache,
             savedProjectsBytes = savedProjectsBytes,
+            offlineBuildsBytes = offlineBytes,
+            offlineBuildsCount = offlineCount,
             backupsBytes = backupsBytes,
             savedProjectCount = savedProjectDirs.size
         )

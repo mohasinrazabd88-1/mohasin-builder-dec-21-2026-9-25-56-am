@@ -19,12 +19,16 @@ import com.example.ui.screens.BackupFileManagerScreen
 import com.example.ui.screens.BuildStatusScreen
 import com.example.ui.screens.DirectApkEditorScreen
 import com.example.ui.screens.FileEditorScreen
+import com.example.ui.screens.GitHubApiScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.KeystoreGeneratorScreen
 import com.example.ui.screens.NewBuildScreen
+import com.example.ui.screens.OfflineBuilderScreen
 import com.example.ui.screens.ResultScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.ThemePickerScreen
+import com.example.ui.screens.ToolsHubScreen
+import com.example.ui.viewmodel.ApiKeysViewModel
 import com.example.ui.viewmodel.AppUpdateViewModel
 import com.example.ui.viewmodel.BackupFileManagerViewModel
 import com.example.ui.viewmodel.BackupManagerTab
@@ -37,6 +41,8 @@ import com.example.ui.viewmodel.FileEditorViewModel
 import com.example.ui.viewmodel.KeystoreGeneratorViewModel
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.NewBuildViewModel
+import com.example.ui.viewmodel.OfflineBuilderViewModel
+import com.example.ui.viewmodel.OfflineTab
 
 object Routes {
     const val SPLASH = "splash"
@@ -47,6 +53,9 @@ object Routes {
     const val FILE_EDITOR = "file_editor/{projectId}?tab={tab}&cat={cat}"
     const val DIRECT_APK_EDITOR = "direct_apk_editor?tab={tab}&apkPath={apkPath}"
     const val BACKUP_MANAGER = "backup_manager?tab={tab}"
+    const val OFFLINE_BUILDER = "offline_builder?tab={tab}"
+    const val GITHUB_API = "github_api"
+    const val TOOLS_HUB = "tools_hub"
     const val KEYSTORE_GENERATOR = "keystore_generator"
     const val THEME_PICKER = "theme_picker"
 
@@ -60,6 +69,7 @@ object Routes {
         return "direct_apk_editor?tab=${tab.name}&apkPath=$encoded"
     }
     fun backupManager(tab: BackupManagerTab = BackupManagerTab.APPS): String = "backup_manager?tab=${tab.name}"
+    fun offlineBuilder(tab: OfflineTab = OfflineTab.BUILD_APK): String = "offline_builder?tab=${tab.name}"
     fun fileEditor(
         projectId: Long,
         tab: EditTab = EditTab.QUICK_EDIT,
@@ -120,8 +130,11 @@ fun MohasinBuilderApp(container: AppContainer) {
                 onOpenBackupManager = { tab ->
                     navController.navigate(Routes.backupManager(tab))
                 },
-                onOpenKeystoreGenerator = { navController.navigate(Routes.KEYSTORE_GENERATOR) },
-                onOpenThemePicker = { navController.navigate(Routes.THEME_PICKER) }
+                onOpenOfflineBuilder = { tab ->
+                    navController.navigate(Routes.offlineBuilder(tab))
+                },
+                onOpenGitHubApi = { navController.navigate(Routes.GITHUB_API) },
+                onOpenToolsHub = { navController.navigate(Routes.TOOLS_HUB) }
             )
         }
 
@@ -137,6 +150,7 @@ fun MohasinBuilderApp(container: AppContainer) {
                 viewModel = vm,
                 preselectProjectId = preselectId,
                 onBack = { navController.popBackStack() },
+                onOpenGitHubApi = { navController.navigate(Routes.GITHUB_API) },
                 onBuildStarted = { projectId, buildId ->
                     navController.navigate(Routes.buildStatus(projectId, buildId)) {
                         popUpTo(Routes.HOME)
@@ -281,6 +295,52 @@ fun MohasinBuilderApp(container: AppContainer) {
                 onEditApkPath = { apkPath ->
                     navController.navigate(Routes.directApkEditor(DirectApkTab.INFO, apkPath))
                 }
+            )
+        }
+
+        composable(
+            route = Routes.OFFLINE_BUILDER,
+            arguments = listOf(
+                navArgument("tab") { type = NavType.StringType; defaultValue = OfflineTab.BUILD_APK.name }
+            )
+        ) { entry ->
+            val tabName = entry.arguments?.getString("tab").orEmpty()
+            val initialTab = runCatching { OfflineTab.valueOf(tabName) }.getOrDefault(OfflineTab.BUILD_APK)
+            val vm: OfflineBuilderViewModel = viewModel(
+                key = "offline_builder_${initialTab.name}",
+                factory = remember(initialTab) {
+                    simpleFactory { OfflineBuilderViewModel(container, initialTab) }
+                }
+            )
+            OfflineBuilderScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.GITHUB_API) {
+            val vm: ApiKeysViewModel = viewModel(
+                factory = remember { simpleFactory { ApiKeysViewModel(container) } }
+            )
+            GitHubApiScreen(
+                viewModel = vm,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Routes.TOOLS_HUB) {
+            val vm: MainViewModel = viewModel(
+                factory = remember { simpleFactory { MainViewModel(container) } }
+            )
+            ToolsHubScreen(
+                mainViewModel = vm,
+                onBack = { navController.popBackStack() },
+                onOpenGitHubApi = { navController.navigate(Routes.GITHUB_API) },
+                onOpenOfflineBuilder = { tab -> navController.navigate(Routes.offlineBuilder(tab)) },
+                onOpenDirectApkEditor = { tab -> navController.navigate(Routes.directApkEditor(tab)) },
+                onOpenKeystoreGenerator = { navController.navigate(Routes.KEYSTORE_GENERATOR) },
+                onOpenBackupManager = { tab -> navController.navigate(Routes.backupManager(tab)) },
+                onOpenThemePicker = { navController.navigate(Routes.THEME_PICKER) }
             )
         }
 

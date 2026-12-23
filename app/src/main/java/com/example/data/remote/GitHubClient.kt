@@ -515,7 +515,9 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
         repo: String,
         artifactId: Long,
         targetUri: Uri,
-        expectedExtension: String
+        expectedExtension: String,
+        expectedTotalBytes: Long = 0L,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Result<Long> = withContext(Dispatchers.IO) {
         runCatching {
             val token = securePrefs.getGithubToken()
@@ -547,12 +549,14 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
                 if (!resp.isSuccessful) {
                     throw buildApiException(resp.code, "Artifact download failed")
                 }
-                val bodyStream = resp.body?.byteStream()
-                    ?: throw IOException("Empty download response.")
+                val body = resp.body ?: throw IOException("Empty download response.")
+                val respContentLength = body.contentLength().coerceAtLeast(0L)
+                val bodyStream = body.byteStream()
                 val outStream = context.contentResolver.openOutputStream(targetUri)
                     ?: throw IOException("Could not save file.")
 
                 var bytesWritten = 0L
+                var lastReported = 0L
                 ZipInputStream(bodyStream.buffered()).use { zis ->
                     var matched = false
                     while (true) {
@@ -560,6 +564,12 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
                         if (!entry.isDirectory &&
                             entry.name.lowercase().endsWith(expectedExtension.lowercase())
                         ) {
+                            val totalHint = when {
+                                entry.size > 0L -> entry.size
+                                expectedTotalBytes > 0L -> expectedTotalBytes
+                                else -> respContentLength
+                            }
+                            onProgress(0L, totalHint)
                             outStream.use { fos ->
                                 val buf = ByteArray(16 * 1024)
                                 while (true) {
@@ -567,8 +577,13 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
                                     if (r <= 0) break
                                     fos.write(buf, 0, r)
                                     bytesWritten += r
+                                    if (bytesWritten - lastReported >= 48 * 1024L) {
+                                        lastReported = bytesWritten
+                                        onProgress(bytesWritten, totalHint.coerceAtLeast(bytesWritten))
+                                    }
                                 }
                             }
+                            onProgress(bytesWritten, if (totalHint > 0L) maxOf(totalHint, bytesWritten) else bytesWritten)
                             matched = true
                             break
                         }
